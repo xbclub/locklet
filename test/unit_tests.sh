@@ -207,6 +207,31 @@ bash -c '
   [ "$EAB_KID" = "k2" ] && [ "$EAB_HMAC" = "h2" ]
 ' && ok "_parse_zerossl_eab_json 兼容 EABKID/EABHMACKey 格式" || bad "EABKID JSON 解析失败"
 
+# ---------------- U8 --cn 国内优化参数与镜像映射 ----------------
+section "U8 --cn 国内优化参数"
+./install.sh --help | grep -q -- '--cn' \
+  && ok "install.sh --help 包含 --cn 说明" || bad "install.sh --help 缺少 --cn"
+grep -q 'mirrors.tuna.tsinghua.edu.cn/nginx' "$LOCKLET_ROOT/include/nginx_deb.sh" \
+  && grep -q 'Pin: origin \$repo_host' "$LOCKLET_ROOT/include/nginx_deb.sh" \
+  && ok "nginx_deb.sh 支持 TUNA 镜像与动态 Pin origin" || bad "nginx_deb.sh 镜像/Pin 配置异常"
+cn_out=$(bash -c '
+  . ./include/common.sh
+  . ./include/download.sh
+  cn_mirror=y; github_mirror="https://ghfast.top/"
+  url_rewrite "https://github.com/go-acme/lego/releases/download/v5.6.0/lego.tar.gz"
+')
+[ "$cn_out" = "https://ghfast.top/https://github.com/go-acme/lego/releases/download/v5.6.0/lego.tar.gz" ] \
+  && ok "--cn 默认 GitHub 镜像改写正确" || bad "--cn GitHub 镜像改写异常: $cn_out"
+
+# ---------------- U9 lego 按需安装 ----------------
+section "U9 lego 按需安装"
+grep -q '^DO_LEGO=0$' "$LOCKLET_ROOT/install.sh" \
+  && ./install.sh --help | grep -q -- '--with-lego' \
+  && ok "install.sh 默认不装 lego, 支持 --with-lego" || bad "install.sh DO_LEGO 默认值或帮助异常"
+grep -q 'ensure_lego_installed' "$LOCKLET_ROOT/include/vhost_acme.sh" \
+  && grep -q 'ensure_lego_installed' "$LOCKLET_ROOT/vhost.sh" \
+  && ok "vhost.sh 已接入 ensure_lego_installed 按需安装" || bad "vhost.sh 缺少 ensure_lego_installed"
+
 # ---------------- 汇总 ----------------
 echo
 printf "\033[36m============================================\033[0m\n"

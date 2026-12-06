@@ -42,8 +42,6 @@ readelf -h /usr/local/nginx/sbin/nginx 2>/dev/null | grep -q "Type:.*DYN" \
   && ok "PIE 可执行文件 (Type: DYN)" || bad "非 PIE (Type: EXEC)"
 readelf -s /usr/local/nginx/sbin/nginx 2>/dev/null | grep -q __stack_chk_fail \
   && ok "栈保护生效 (__stack_chk_fail 存在)" || bad "栈保护缺失"
-command -v /usr/local/bin/lego >/dev/null && ok "lego 已安装: $(/usr/local/bin/lego --version 2>&1 | head -1)" || bad "lego 未安装"
-systemctl is-enabled lego-renew.timer >/dev/null 2>&1 && ok "lego-renew.timer 已启用" || bad "lego-renew.timer 未启用"
 
 # ---------------- T2 http vhost ----------------
 section "T2 vhost 添加 (http)"
@@ -105,6 +103,8 @@ port_open && ok "pebble 运行于 :14000" || bad "pebble 未监听 (见 /var/log
 ./vhost.sh add -d test3.local --ssl le \
   --ca-url https://localhost:14000/dir --tls-skip-verify \
   --email admin@test.local --yes >/tmp/t4.log 2>&1
+command -v /usr/local/bin/lego >/dev/null && ok "lego 已按需安装: $(/usr/local/bin/lego --version 2>&1 | head -1)" || bad "lego 未安装"
+systemctl is-enabled lego-renew.timer >/dev/null 2>&1 && ok "lego-renew.timer 已启用" || bad "lego-renew.timer 未启用"
 CRT=/usr/local/nginx/conf/ssl/test3.local/certificates/test3.local.crt
 [ -f "$CRT" ] && ok "ACME 证书已签发: $CRT" || { bad "证书未签发"; tail -30 /tmp/t4.log; }
 if [ -f "$CRT" ]; then

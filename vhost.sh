@@ -146,6 +146,7 @@ do_ssl_wildcard_use() { # 复用通配符证书上线 https (无需重新签发)
 }
 
 do_ssl_issue() { # le | le-staging | zerossl (需先有 http vhost)
+  ensure_lego_installed
   resolve_acme_account
 
   # DNS 指向检查 (http-01 必需): 官方 prod CA 才校验, staging/自建 CA 跳过
@@ -223,6 +224,7 @@ do_wildcard() { # ./vhost.sh wildcard -d example.com --dns cloudflare ...
     *) log_fatal "通配符证书 CA 仅支持: le | le-staging | zerossl" ;;
   esac
 
+  ensure_lego_installed
   resolve_acme_account
   dns_provider_prompt
 

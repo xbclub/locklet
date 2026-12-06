@@ -18,6 +18,8 @@
 #     --nginx-module  <m,m>   附加模块: stub_status http_v3 sub_module headers_more brotli
 #     --skip-conf             升级重编时保留现有 nginx.conf
 #     --no-auto-upgrade       不部署每周自动升级 timer
+#     --cn, --china           中国国内优化 (清华 TUNA nginx apt 源 + GitHub 镜像加速)
+#     --with-lego             安装时顺带预装 lego (默认仅在申请 ACME 证书时按需安装)
 #     --skip-nginx / --skip-lego / --mirror <url> / --auto  同旧版
 #
 # 路径:
@@ -38,7 +40,7 @@ export SRC_DIR
 
 AUTO=0
 DO_NGINX=1
-DO_LEGO=1
+DO_LEGO=0
 SKIP_CONF=0
 MODE_OVERRIDE=""
 
@@ -58,12 +60,14 @@ while [ $# -gt 0 ]; do
     --source)        MODE_OVERRIDE=source ;;
     --channel)       need_val $# "$1"; nginx_channel_override="$2"; shift ;;
     --skip-nginx)    DO_NGINX=0 ;;
+    --with-lego)     DO_LEGO=1 ;;
     --skip-lego)     DO_LEGO=0 ;;
     --skip-conf)     SKIP_CONF=1 ;;
     --no-auto-upgrade) auto_upgrade_override=n ;;
     --nginx-version) need_val $# "$1"; nginx_version_override="$2"; shift ;;
     --nginx-module)  need_val $# "$1"; nginx_modules_override="$2"; shift ;;
     --mirror)        need_val $# "$1"; github_mirror_override="$2"; shift ;;
+    --cn|--china)    cn_mirror_override=y ;;
     -h|--help)       usage ;;
     *) log_fatal "未知参数: $1 (见 --help)" ;;
   esac
@@ -84,8 +88,14 @@ printf "\033[0m\n"
 load_options "$LOCKLET_ROOT/options.conf"
 nginx_version="${nginx_version_override:-$nginx_version}"
 nginx_modules="${nginx_modules_override:-$nginx_modules}"
+cn_mirror="${cn_mirror_override:-$cn_mirror}"
 github_mirror="${github_mirror_override:-$github_mirror}"
 nginx_channel="${nginx_channel_override:-$nginx_channel}"
+
+if [ "$cn_mirror" = "y" ]; then
+  [ -z "$github_mirror" ] && github_mirror="https://ghfast.top/"
+  log_info "启用中国国内镜像加速 (nginx apt: 清华 TUNA, github: $github_mirror)"
+fi
 
 # 模式解析: 显式参数 > 指定版本/模块 > options.conf 默认 (deb)
 if [ -n "$MODE_OVERRIDE" ]; then
@@ -164,6 +174,7 @@ fi
 
 # ---------------- 回写 options.conf ----------------
 OC="$LOCKLET_ROOT/options.conf"
+set_opt "$OC" cn_mirror "$cn_mirror"
 [ -n "$github_mirror" ] && set_opt "$OC" github_mirror "\"$github_mirror\""
 set_opt "$OC" locklet_dir "\"$LOCKLET_ROOT\""
 
@@ -222,6 +233,10 @@ if [ "$DO_LEGO" -eq 1 ]; then
   echo
   log_info "================ lego 安装 ================="
   install_lego
+elif [ "$DO_NGINX" -eq 1 ] && [ -x /usr/local/bin/lego ]; then
+  # 已有 lego 时 (如 deb <-> source 模式切换), 同步刷新 lego-renew.sh 中的证书目录
+  . "$LOCKLET_ROOT/include/lego.sh"
+  install_lego_timer
 fi
 
 end_ts=$(date +%s)
@@ -241,11 +256,13 @@ printf "  服务       : systemctl {start|stop|reload|restart} nginx\n"
 printf "  配置       : %s/nginx.conf\n" "$nginx_conf"
 printf "  vhost 目录 : %s\n" "$nginx_vhost_dir"
 }
-[ "$DO_LEGO" -eq 1 ] && {
+if [ "$DO_LEGO" -eq 1 ] || [ -x /usr/local/bin/lego ]; then
 printf "  lego       : %s\n" "$(/usr/local/bin/lego --version 2>&1 | head -1)"
 printf "  证书目录   : %s/<域名>/\n" "$nginx_ssl_dir"
 printf "  自动续期   : systemctl list-timers | grep -E 'lego|upgrade'\n"
-}
+else
+printf "  lego       : 按需安装 (首次申请 ACME 证书时自动部署)\n"
+fi
 printf "  网站目录   : %s\n" "$wwwroot_dir"
 printf "  日志目录   : %s\n" "$wwwlogs_dir"
 echo

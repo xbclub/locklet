@@ -1,6 +1,21 @@
 #!/bin/bash
 # locklet ACME / DNS-01 / 通配符证书工具库
 
+# 按需自动安装 lego 与自动续期 timer (首次申请 ACME 证书时触发)
+ensure_lego_installed() {
+  if [ -x "$LEGO_BIN" ] && [ -x /usr/local/bin/lego-renew.sh ]; then
+    return 0
+  fi
+  log_info "检测到未安装 lego, 按需自动安装 lego 与自动续期任务..."
+  SRC_DIR="${SRC_DIR:-$LOCKLET_ROOT/src}"
+  export SRC_DIR
+  # shellcheck disable=SC1091
+  . "$LOCKLET_ROOT/include/download.sh"
+  # shellcheck disable=SC1091
+  . "$LOCKLET_ROOT/include/lego.sh"
+  install_lego
+}
+
 # ---------------- DNS / EAB / ACME 账户 ----------------
 dns_check() { # $1 domain; 0=解析到本机
   local d="$1" resolved ip r

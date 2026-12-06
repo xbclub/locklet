@@ -1,28 +1,7 @@
 #!/bin/bash
 # lego (ACME 客户端) 安装 + 自动续期 systemd timer
 
-install_lego() {
-  if [ -x /usr/local/bin/lego ]; then
-    log_info "lego 已安装: $(/usr/local/bin/lego --version 2>/dev/null | head -1)"
-  fi
-
-  local arch
-  case "$(uname -m)" in
-    x86_64)  arch=amd64 ;;
-    aarch64) arch=arm64 ;;
-    *) log_fatal "不支持的架构: $(uname -m)" ;;
-  esac
-
-  src_fetch "https://github.com/go-acme/lego/releases/download/v${lego_version}/lego_v${lego_version}_linux_${arch}.tar.gz" \
-    "$SRC_DIR/lego_v${lego_version}_linux_${arch}.tar.gz"
-
-  mkdir -p /tmp/locklet_lego
-  tar -xzf "$SRC_DIR/lego_v${lego_version}_linux_${arch}.tar.gz" -C /tmp/locklet_lego
-  install -m 0755 "/tmp/locklet_lego/lego" /usr/local/bin/lego
-  rm -rf /tmp/locklet_lego
-  step_ok "lego 安装到 /usr/local/bin/lego"
-  /usr/local/bin/lego --version
-
+install_lego_timer() {
   # 续期脚本 + systemd timer (证书目录按安装模式指向 /etc/nginx/ssl 或 /usr/local/nginx/conf/ssl)
   sed -e "s|__NGINX_SSL__|${nginx_ssl_dir}|g" \
       "$LOCKLET_ROOT/config/lego-renew.sh.tmpl" > /usr/local/bin/lego-renew.sh
@@ -33,4 +12,29 @@ install_lego() {
   systemctl daemon-reload
   systemctl enable lego-renew.timer >/dev/null 2>&1
   step_ok "续期任务已部署: /usr/local/bin/lego-renew.sh + lego-renew.timer (每天 03:30)"
+}
+
+install_lego() {
+  if [ -x /usr/local/bin/lego ]; then
+    log_info "lego 已安装: $(/usr/local/bin/lego --version 2>/dev/null | head -1)"
+  else
+    local arch
+    case "$(uname -m)" in
+      x86_64)  arch=amd64 ;;
+      aarch64) arch=arm64 ;;
+      *) log_fatal "不支持的架构: $(uname -m)" ;;
+    esac
+
+    src_fetch "https://github.com/go-acme/lego/releases/download/v${lego_version}/lego_v${lego_version}_linux_${arch}.tar.gz" \
+      "$SRC_DIR/lego_v${lego_version}_linux_${arch}.tar.gz"
+
+    mkdir -p /tmp/locklet_lego
+    tar -xzf "$SRC_DIR/lego_v${lego_version}_linux_${arch}.tar.gz" -C /tmp/locklet_lego
+    install -m 0755 "/tmp/locklet_lego/lego" /usr/local/bin/lego
+    rm -rf /tmp/locklet_lego
+    step_ok "lego 安装到 /usr/local/bin/lego"
+    /usr/local/bin/lego --version
+  fi
+
+  install_lego_timer
 }

@@ -44,17 +44,21 @@ install_nginx_deb() {
     *)      os_dist="debian" ;;
   esac
 
-  local repo_url="https://nginx.org/packages/${os_dist}"
-  [ "$nginx_channel" = "mainline" ] && repo_url="https://nginx.org/packages/mainline/${os_dist}"
+  local base_url="https://nginx.org/packages"
+  [ "${cn_mirror:-n}" = "y" ] && base_url="https://mirrors.tuna.tsinghua.edu.cn/nginx"
+  local repo_url="${base_url}/${os_dist}"
+  [ "$nginx_channel" = "mainline" ] && repo_url="${base_url}/mainline/${os_dist}"
+  local repo_host
+  repo_host=$(printf '%s' "$repo_url" | sed -E 's|^https?://([^/]+).*|\1|')
 
-  # 1) 官方签名 key + 源 + pin (优先官方源, 避免被发行版旧包顶掉)
+  # 1) 官方签名 key + 源 + pin (优先官方/镜像源, 避免被发行版旧包顶掉)
   mkdir -p /etc/apt/keyrings
-  curl -fsSL https://nginx.org/keys/nginx_signing.key -o "$DEB_KEYRING" \
+  curl -fsSL --connect-timeout 15 --retry 2 https://nginx.org/keys/nginx_signing.key -o "$DEB_KEYRING" \
     || log_fatal "下载 nginx 签名 key 失败"
   echo "deb [signed-by=$DEB_KEYRING] $repo_url $codename nginx" > "$DEB_SRC_LIST"
   cat > "$DEB_PIN" <<EOF
 Package: nginx*
-Pin: origin nginx.org
+Pin: origin $repo_host
 Pin-Priority: 900
 EOF
   apt-get update >/dev/null 2>&1 || apt-get update

@@ -66,13 +66,15 @@ FORTIFY_SOURCE / PIC / full RELRO / PIE。可在 `options.conf` 的 `nginx_cc_op
 ## 安装
 
 ```bash
-./install.sh              # 交互安装 (默认官方 stable deb 包)
-./install.sh --auto       # 无人值守, 默认 = 官方 stable deb 包 + 自动升级
+./install.sh              # 交互安装 (默认官方 stable deb 包, 仅装 nginx)
+./install.sh --auto       # 无人值守, 默认 = 官方 stable deb 包 + 自动升级 (lego 在申请 SSL 时按需安装)
+./install.sh --auto --cn  # 中国国内优化 (清华 TUNA nginx apt 源 + GitHub 镜像加速)
+./install.sh --auto --with-lego  # 如需安装时顺带预装 lego
 
 # 源码编译 (显式指定)
 ./install.sh --auto --source --nginx-version 1.31.9 \
              --nginx-module "stub_status,http_v3" \
-             --mirror https://mirror.ghproxy.com/   # github 加速
+             --cn                                 # 或 --mirror https://ghfast.top/
 
 # deb 模式切 mainline 通道 / 关闭自动升级
 ./install.sh --auto --channel mainline
