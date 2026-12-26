@@ -30,7 +30,19 @@ access_log_line() { # $1 main_domain, $2 y/n
 }
 
 static_blocks() { # $1 hotlink y/n, $2 referers
-  if [ "$1" = "y" ]; then
+  if [ -n "${PROXY_PASS:-}" ]; then
+    cat <<'EOF'
+    location / {
+        proxy_pass __PROXY_PASS__;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+    }
+EOF
+  elif [ "$1" = "y" ]; then
     cat <<'EOF'
     location ~ .*\.(wma|wmv|asf|mp3|mmf|zip|rar|jpg|gif|png|swf|flv|ico)$ {
         valid_referers none blocked server_names __REFERERS__;
@@ -161,7 +173,9 @@ emit_vhost() { # $1=模式 http|ssl|redirect , 其余变量来自全局
 
   local tmpb
   tmpb=$(mktemp) || log_fatal "mktemp 失败"
-  static_blocks "$HOTLINK" "$refs" | sed "s|__REFERERS__|$refs|g" > "$tmpb"
+  static_blocks "$HOTLINK" "$refs" \
+    | sed -e "s|__REFERERS__|$refs|g" \
+          -e "s|__PROXY_PASS__|${PROXY_PASS:-}|g" > "$tmpb"
 
   local head
   case "$mode" in

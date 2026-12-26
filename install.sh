@@ -75,7 +75,7 @@ while [ $# -gt 0 ]; do
 done
 export SKIP_CONF
 
-clear
+[ "$AUTO" -eq 0 ] && [ -t 1 ] && clear 2>/dev/null || true
 printf "\033[32m"
 cat <<'EOF'
 +--------------------------------------------------+

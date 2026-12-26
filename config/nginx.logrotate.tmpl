@@ -1,13 +1,13 @@
 __WWWLOGS__/*.log {
-    daily
-    rotate 14
-    missingok
-    notifempty
-    compress
-    delaycompress
-    dateext
-    sharedscripts
-    postrotate
-        [ -f __NGINX_PREFIX__/logs/nginx.pid ] && kill -USR1 "$(cat __NGINX_PREFIX__/logs/nginx.pid)" 2>/dev/null || true
-    endscript
+  daily
+  rotate 5
+  missingok
+  dateext
+  compress
+  delaycompress
+  notifempty
+  sharedscripts
+  postrotate
+    [ -e __NGINX_PID__ ] && kill -USR1 "$(cat __NGINX_PID__)" 2>/dev/null || true
+  endscript
 }

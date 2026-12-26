@@ -162,12 +162,8 @@ EOF
 
   chown -R "${www_user}:${www_group}" "$wwwroot_dir"
 
-  # logrotate (日志轮转)
-  if [ -d /etc/logrotate.d ] && [ -f "$tmpl_dir/nginx.logrotate.tmpl" ]; then
-    sed -e "s|__WWWLOGS__|${wwwlogs_dir}|g" \
-        -e "s|__NGINX_PREFIX__|${nginx_prefix}|g" \
-        "$tmpl_dir/nginx.logrotate.tmpl" > /etc/logrotate.d/nginx
-  fi
+  # logrotate (日志轮转, 对齐 oneinstack)
+  install_nginx_logrotate "${nginx_prefix}/logs/nginx.pid"
 
   # systemd
   sed -e "s|__NGINX_PREFIX__|${nginx_prefix}|g" \

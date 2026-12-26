@@ -99,6 +99,19 @@ prepare_dirs() {
   step_ok "创建目录: $wwwroot_dir $wwwlogs_dir $nginx_vhost_dir"
 }
 
+# 部署 nginx 日志轮转 (对齐 oneinstack: daily / rotate 5 / dateext / compress)
+# 独立写入 /etc/logrotate.d/locklet-nginx, 避免与官方 deb 包 /etc/logrotate.d/nginx conffile 冲突
+install_nginx_logrotate() { # $1: nginx pid 文件路径
+  local pid_file="${1:-/run/nginx.pid}"
+  local tmpl="$LOCKLET_ROOT/config/nginx.logrotate.tmpl"
+  if [ -d /etc/logrotate.d ] && [ -f "$tmpl" ]; then
+    sed -e "s|__WWWLOGS__|${wwwlogs_dir}|g" \
+        -e "s|__NGINX_PID__|${pid_file}|g" \
+        "$tmpl" > /etc/logrotate.d/locklet-nginx
+    step_ok "日志轮转已部署: /etc/logrotate.d/locklet-nginx (${wwwlogs_dir}/*.log)"
+  fi
+}
+
 # 部署 nginx 自动升级脚本与 systemd timer (deb: apt / source: 重编)
 install_upgrade_timer() {
   sed -e "s|__LOCKLET_CONF__|${LOCKLET_ROOT}/options.conf|g" \
@@ -108,10 +121,10 @@ install_upgrade_timer() {
   cp -f "$LOCKLET_ROOT/config/locklet-upgrade.timer.tmpl"   /etc/systemd/system/locklet-upgrade.timer
   systemctl daemon-reload
   if [ "${auto_upgrade:-y}" = "y" ]; then
-    systemctl enable locklet-upgrade.timer >/dev/null 2>&1
-    step_ok "自动升级 timer 已部署: locklet-upgrade.timer (每周日 04:30)"
+    systemctl enable --now locklet-upgrade.timer >/dev/null 2>&1
+    step_ok "自动升级 timer 已部署并启动: locklet-upgrade.timer (每周日 04:30)"
   else
-    systemctl disable locklet-upgrade.timer >/dev/null 2>&1
+    systemctl disable --now locklet-upgrade.timer >/dev/null 2>&1
     step_ok "自动升级已关闭 (locklet-upgrade.timer disabled)"
   fi
 }

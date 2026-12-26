@@ -232,6 +232,35 @@ grep -q 'ensure_lego_installed' "$LOCKLET_ROOT/include/vhost_acme.sh" \
   && grep -q 'ensure_lego_installed' "$LOCKLET_ROOT/vhost.sh" \
   && ok "vhost.sh 已接入 ensure_lego_installed 按需安装" || bad "vhost.sh 缺少 ensure_lego_installed"
 
+# ---------------- U10 systemd timer 立即启动 & logrotate 对齐 oneinstack ----------------
+section "U10 timer enable --now / logrotate / 非交互 clear"
+grep -q 'systemctl enable --now lego-renew.timer' "$LOCKLET_ROOT/include/lego.sh" \
+  && ok "lego.sh 使用 enable --now 立即启动续期 timer" || bad "lego.sh 未立即启动 timer"
+grep -q 'systemctl enable --now locklet-upgrade.timer' "$LOCKLET_ROOT/include/common.sh" \
+  && grep -q 'systemctl disable --now locklet-upgrade.timer' "$LOCKLET_ROOT/include/common.sh" \
+  && ok "common.sh 使用 enable/disable --now 管理升级 timer" || bad "common.sh timer 启停逻辑异常"
+grep -q 'rotate 5' "$LOCKLET_ROOT/config/nginx.logrotate.tmpl" \
+  && grep -q '__NGINX_PID__' "$LOCKLET_ROOT/config/nginx.logrotate.tmpl" \
+  && grep -q 'install_nginx_logrotate "/run/nginx.pid"' "$LOCKLET_ROOT/include/nginx_deb.sh" \
+  && grep -q 'install_nginx_logrotate "${nginx_prefix}/logs/nginx.pid"' "$LOCKLET_ROOT/include/nginx.sh" \
+  && ok "deb/source 双模式共用 oneinstack 风格 logrotate (独立 locklet-nginx 配置)" \
+  || bad "logrotate 配置或双模式接入异常"
+! grep -q '^clear$' "$LOCKLET_ROOT/install.sh" \
+  && ok "install.sh 非交互模式不再无条件执行 clear" || bad "install.sh 仍无条件执行 clear"
+
+# ---------------- U11 反向代理 vhost (--proxy) ----------------
+section "U11 反向代理 vhost (--proxy)"
+./vhost.sh --help | grep -q -- '--proxy' \
+  && ok "vhost.sh --help 包含 --proxy 说明" || bad "vhost.sh --help 缺少 --proxy"
+PROXY_PASS="http://127.0.0.1:8888"
+out_proxy=$(emit_vhost ssl)
+PROXY_PASS=""
+echo "$out_proxy" | grep -q "proxy_pass http://127.0.0.1:8888;" \
+  && echo "$out_proxy" | grep -q "location \^~ /.well-known/acme-challenge/" \
+  && ! echo "$out_proxy" | grep -q 'expires 12h;' \
+  && ok "emit_vhost 反代模式正确输出 proxy_pass 并跳过静态缓存块" \
+  || bad "emit_vhost 反代模式输出异常"
+
 # ---------------- 汇总 ----------------
 echo
 printf "\033[36m============================================\033[0m\n"

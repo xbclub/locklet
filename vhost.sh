@@ -14,6 +14,7 @@
 # 通用选项:
 #   -d, --domain <domain>       域名 (可多次; 第一个为主域名)
 #   -w, --webroot <dir>         网站根目录 (默认 /data/wwwroot/<主域名>)
+#       --proxy <url>           反向代理上游地址 (如 http://127.0.0.1:8888, 跳过静态缓存块)
 #       --rewrite <name>        伪静态: none|wordpress|typecho|laravel
 #       --accesslog <y|n>       访问日志 (默认 n)
 #       --hotlink <y|n>         防盗链 (默认 n)
@@ -59,7 +60,7 @@ DNS_RESOLVERS_ARR=()
 ASSUME_YES=0
 TLS_SKIP=0
 
-usage() { sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
+usage() { sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
 
 need_val() {
   [ "$1" -ge 2 ] || log_fatal "参数 $2 缺少值 (见 --help)"
@@ -72,6 +73,7 @@ while [ $# -gt 0 ]; do
     add|list|del|ssl|wildcard) ACTION="$1" ;;
     -d|--domain)      need_val $# "$1"; DOMAINS_ARR+=("$2"); shift ;;
     -w|--webroot)     need_val $# "$1"; opt_webroot="$2"; shift ;;
+    --proxy)          need_val $# "$1"; opt_proxy="$2"; shift ;;
     --rewrite)        need_val $# "$1"; opt_rewrite="$2"; shift ;;
     --accesslog)      need_val $# "$1"; opt_accesslog="$2"; shift ;;
     --hotlink)        need_val $# "$1"; opt_hotlink="$2"; shift ;;
@@ -106,10 +108,10 @@ check_root
 reset_action_state() {
   DOMAINS_ARR=()
   DNS_RESOLVERS_ARR=()
-  unset opt_webroot opt_rewrite opt_accesslog opt_hotlink opt_ssl opt_use_wildcard \
+  unset opt_webroot opt_proxy opt_rewrite opt_accesslog opt_hotlink opt_ssl opt_use_wildcard \
         opt_email opt_zerossl_key opt_eab_kid opt_eab_hmac opt_cert opt_key \
         opt_dns opt_force_https opt_ca_url opt_purge_webroot opt_purge_ssl
-  MAIN="" SERVER_NAMES="" WEBROOT="" REWRITE="" ACCESSLOG="" HOTLINK=""
+  MAIN="" SERVER_NAMES="" WEBROOT="" PROXY_PASS="" REWRITE="" ACCESSLOG="" HOTLINK=""
   SSL_MODE="" FORCE_HTTPS="" EMAIL="" CA_SERVER="" EAB_KID="" EAB_HMAC=""
   DNS_PROVIDER="" DNS_CRED_FILE="" DNS_RESOLVERS_STR="" SSL_DIR="" SSL_CRT="" SSL_KEY="" WC_MAIN=""
 }
@@ -292,9 +294,18 @@ ask_common_questions() {
     fi
   fi
 
-  # 伪静态
+  # 反代 (可选)
+  PROXY_PASS="${opt_proxy:-}"
+  if [ -n "$PROXY_PASS" ]; then
+    case "$PROXY_PASS" in
+      http://*|https://*) ;;
+      *) log_fatal "反代地址需以 http:// 或 https:// 开头: $PROXY_PASS" ;;
+    esac
+  fi
+
+  # 伪静态 (反代模式默认 none)
   REWRITE="${opt_rewrite:-}"
-  if [ -z "$REWRITE" ] && [ "$ASSUME_YES" -eq 1 ]; then
+  if [ -z "$REWRITE" ] && { [ "$ASSUME_YES" -eq 1 ] || [ -n "$PROXY_PASS" ]; }; then
     REWRITE="none"
   fi
   while [ -z "$REWRITE" ] || ! [ -f "$LOCKLET_ROOT/config/rewrite/$REWRITE.conf" ]; do
@@ -324,9 +335,9 @@ ask_common_questions() {
   fi
   ACCESSLOG="$opt_accesslog"
 
-  # 防盗链
+  # 防盗链 (反代模式默认关闭)
   if [ -z "${opt_hotlink:-}" ]; then
-    if [ "$ASSUME_YES" -eq 1 ]; then
+    if [ "$ASSUME_YES" -eq 1 ] || [ -n "$PROXY_PASS" ]; then
       opt_hotlink=n
     else
       confirm "开启防盗链?" n && opt_hotlink=y || opt_hotlink=n
@@ -428,6 +439,15 @@ do_ssl() {
     ACCESSLOG="y"
   else
     ACCESSLOG="n"
+  fi
+
+  if [ -n "${opt_proxy:-}" ]; then
+    case "$opt_proxy" in
+      http://*|https://*) PROXY_PASS="$opt_proxy" ;;
+      *) log_fatal "反代地址需以 http:// 或 https:// 开头: $opt_proxy" ;;
+    esac
+  else
+    PROXY_PASS=$(grep -m1 '^[[:space:]]*proxy_pass ' "$out" | sed 's/.*proxy_pass //;s/;.*//' || true)
   fi
 
   if [ -n "${opt_hotlink:-}" ]; then
@@ -594,7 +614,7 @@ do_del() {
 # ---------------- 主菜单 ----------------
 menu() {
   while :; do
-    clear
+    [ -t 1 ] && clear 2>/dev/null || true
     printf "\033[32m"
     cat <<'EOF'
 +--------------------------------------------------+

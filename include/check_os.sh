@@ -35,7 +35,7 @@ check_os() {
 
 install_depend() {
   local pkgs=(gcc g++ make perl curl ca-certificates tar xz-utils git
-              jq openssl)
+              jq openssl logrotate)
   if command -v apt-get >/dev/null 2>&1; then
     export DEBIAN_FRONTEND=noninteractive
     wait_apt "安装编译依赖 (apt-get): ${pkgs[*]}"

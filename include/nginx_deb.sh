@@ -8,8 +8,8 @@ DEB_PIN=/etc/apt/preferences.d/99-locklet-nginx
 install_depend_deb() {
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -y >/dev/null 2>&1 || apt-get update -y
-  apt-get install -y curl ca-certificates openssl jq >/dev/null 2>&1 \
-    || apt-get install -y curl ca-certificates openssl jq
+  apt-get install -y curl ca-certificates openssl jq logrotate >/dev/null 2>&1 \
+    || apt-get install -y curl ca-certificates openssl jq logrotate
   step_ok "deb 模式依赖安装完成"
 }
 
@@ -85,6 +85,7 @@ EOF
       "$LOCKLET_ROOT/config/default.conf.tmpl" > /etc/nginx/conf.d/0.default.conf
   [ -f "$wwwroot_dir/default/index.html" ] || cp -f "$LOCKLET_ROOT/config/index.html.tmpl" "$wwwroot_dir/default/index.html"
   chown -R "${www_user}:${www_group}" "$wwwroot_dir" "$wwwlogs_dir"
+  install_nginx_logrotate "/run/nginx.pid"
 
   # 4) 迁移数据 (源码版 vhost/ssl/rewrite -> 官方布局)
   if [ -n "${DEB_MIGRATE_OLD_PREFIX:-}" ]; then

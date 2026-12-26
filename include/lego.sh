@@ -10,8 +10,8 @@ install_lego_timer() {
   cp -f "$LOCKLET_ROOT/config/lego-renew.service.tmpl" /etc/systemd/system/lego-renew.service
   cp -f "$LOCKLET_ROOT/config/lego-renew.timer.tmpl"   /etc/systemd/system/lego-renew.timer
   systemctl daemon-reload
-  systemctl enable lego-renew.timer >/dev/null 2>&1
-  step_ok "续期任务已部署: /usr/local/bin/lego-renew.sh + lego-renew.timer (每天 03:30)"
+  systemctl enable --now lego-renew.timer >/dev/null 2>&1
+  step_ok "续期任务已部署并启动: /usr/local/bin/lego-renew.sh + lego-renew.timer (每天 03:30)"
 }
 
 install_lego() {

@@ -94,12 +94,13 @@ vhost / 证书 / 伪静态 / dns.env 自动迁移, conf 内绝对路径自动改
               -w /data/wwwroot/example \
               --rewrite wordpress --accesslog y \
               --ssl le --email admin@example.com
-./vhost.sh ssl -d www.example.com --ssl zerossl --email you@x.com \
-              --zerossl-key <api-key>          # 后补/更换证书
+./vhost.sh add -d app.example.com --proxy http://127.0.0.1:8888 \
+              --accesslog y --ssl le --email admin@example.com --yes   # 反向代理站点
+./vhost.sh ssl -d www.example.com --ssl zerossl --email you@x.com   # 后补/更换证书 (ZeroSSL 默认免配 EAB, 自动通过邮箱换取)
 ./vhost.sh del -d www.example.com --purge-webroot
 ```
 
-SSL 模式: `le`(Let's Encrypt 正式) / `le-staging`(测试) / `zerossl` / `custom`(自有证书) / `wildcard`(复用通配符) / `none`
+SSL 模式: `zerossl`(默认，自动凭邮箱获取 EAB，也支持 `--zerossl-key`) / `le`(Let's Encrypt 正式) / `le-staging`(测试) / `custom`(自有证书) / `wildcard`(复用通配符) / `none`
 
 ### 通配符证书 (DNS-01)
 
@@ -141,6 +142,18 @@ lego v5 注意: 所有参数跟在 `run` 子命令之后; 续期窗口用 `--ren
 │   ├── nginx.service.tmpl / lego-renew.{sh,service,timer}.tmpl
 │   └── rewrite/            # 伪静态模板 (none/wordpress/typecho/laravel)
 └── src/                    # 运行时下载的源码 (自动生成)
+```
+
+## nginx 升级
+
+安装 nginx 时会自动部署 `/usr/local/bin/locklet-upgrade.sh` 与 `locklet-upgrade.timer`（**每周日 04:30** 自动检查升级；安装时加 `--no-auto-upgrade` 可禁用自动触发，仍保留脚本供手动执行）：
+
+- **deb 模式**：执行 `apt-get update` + `apt-get install --only-upgrade nginx`（保留现有配置），版本变化后自动 `nginx -t` 校验并重启服务。
+- **source 模式**：自动抓取 `nginx.org` 对应通道（`stable` / `mainline`）最新版本，发现新版后以 `--skip-conf --skip-lego` 自动重编并保留现有配置与 vhost（继承 `options.conf` 中的 `--cn` / `--mirror` 与模块设置）。
+
+```bash
+systemctl list-timers | grep upgrade     # 查看下次自动升级时间
+/usr/local/bin/locklet-upgrade.sh        # 手动立即检查并升级
 ```
 
 ## 证书续期
